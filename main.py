@@ -3,6 +3,11 @@ import random
 import math
 import threading
 import colorsys
+import os
+import sys
+
+if hasattr(sys, '_MEIPASS'):
+    os.chdir(sys._MEIPASS)
 
 from points import PointsManager
 from card_manager import CardManager, Card
@@ -365,6 +370,8 @@ def end_turn():
     global headline_text_info
     headline_text_info = f"The turn number {(card_manager.number_of_turns // number_of_players) + 1}"
 
+    append_scores_after_round()
+
 def rotate(n):
     unnecessary_copy = [[None] * 7 for _ in range(7)] #dupa sraka znalazlem w necie nwm czemu mi none samo nie dzialalo
     for i in range(7):
@@ -447,12 +454,65 @@ def destroable(i, j, coords):
             if [i+1, j] == coords: return True
         return False
 
-def game_end():
-    screen.fill((0,0,0))
-    font = pygame.font.Font(None, size=30)
-    text = font.render(f"Wyniki to {sorted([x.current_points for x in players_list])} wygrał {players_list[[x.current_points for x in players_list].index(max([x.current_points for x in players_list]))]}", True, (255,255,255))
-    screen.blit(text, (100, 300))
 
+def game_end():
+    screen.fill(BACKGROUND_COLOR)
+
+    start_x, start_y, width, height = 80, 50, 640, 500
+
+    pygame.draw.rect(screen, (30, 30, 30), (start_x, start_y, width, height))
+    pygame.draw.rect(screen, (255, 255, 255), (start_x, start_y, width, height), 2)
+
+    if players_list and players_list[0].score_history:
+        num_rounds = len(players_list[0].score_history)
+
+        max_score = max(max(p.score_history) for p in players_list)
+        if max_score == 0:
+            max_score = 1
+
+        colors = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (255, 0, 255), (0, 255, 255)]
+        font_small = pygame.font.Font(None, 24)
+
+        for r in range(num_rounds):
+
+            x = start_x + 40 + (r / max(1, num_rounds - 1)) * (width - 80) if num_rounds > 1 else start_x + 40
+
+            pygame.draw.line(screen, (200, 200, 200), (x, start_y + height), (x, start_y + height + 5), 1)
+
+            if (r + 1) % 5 == 0 or r == 0:
+                txt_round = font_small.render(str(r + 1), True, (200, 200, 200))
+                screen.blit(txt_round, (x - 6, start_y + height + 8))
+
+        for i, player in enumerate(players_list):
+            color = colors[i % len(colors)]
+            points_coords = []
+
+            for round_idx, score in enumerate(player.score_history):
+                x = start_x + 40 + (round_idx / max(1, num_rounds - 1)) * (
+                            width - 80) if num_rounds > 1 else start_x + 40
+                y = start_y + height - 40 - (score / max_score) * (height - 80)
+                points_coords.append((x, y))
+
+            if len(points_coords) > 1:
+                pygame.draw.lines(screen, color, False, points_coords, 2)
+
+            for coord in points_coords:
+                pygame.draw.circle(screen, color, (int(coord[0]), int(coord[1])), 4)
+
+            legend_x = start_x + 20 + i * 110
+            legend_y = start_y + height + 35
+            pygame.draw.rect(screen, color, (legend_x, legend_y + 4, 12, 12))
+
+            player_name = getattr(player, 'name', f"Gracz {i + 1}")
+            txt_name = font_small.render(player_name, True, (0, 0, 0))
+            screen.blit(txt_name, (legend_x + 18, legend_y))
+
+    font_main = pygame.font.Font(None, 28)
+    winner = max(players_list, key=lambda x: x.current_points)
+    winner_name = getattr(winner, 'name', "Zwycięzca")
+
+    text = font_main.render(f"Wygrał {winner_name} z wynikiem {winner.current_points} pkt!", True, (0, 0, 0))
+    screen.blit(text, (start_x, start_y + height + 70))
 
 def start_battle():
     """
@@ -559,7 +619,9 @@ def lobby_draw():
     start_battle_text = FONT.render("Let the battle begin...", True, (0, 0, 0))
     screen.blit(start_battle_text, start_battle_text.get_rect(center=start_battle_button_rect.center))
 
-
+def append_scores_after_round():
+    for p in players_list:
+        p.score_history.append(p.current_points)
 
 
 
@@ -585,7 +647,7 @@ kwadrat2 = pygame.Rect(300,300,300,300) #pozycjja, wymiary
 kolizja = kwadrat1.colliderect(kwadrat2) #zwraca true or false
 pygame.draw.rect(screen,(100,100,100), kwadrat2) #surface, color, what rectangle to draw
 '''
-#threading.Thread(target=music_manager.play_background_music, daemon=True).start()
+threading.Thread(target=music_manager.play_background_music, daemon=True).start()
 
 
 

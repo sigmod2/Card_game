@@ -18,7 +18,7 @@ class Player:
         self.extra_points = 0
 
         self.color = color
-
+        self.score_history = []
 
     def get_all_points(self):
         return self.current_points + self.extra_points
